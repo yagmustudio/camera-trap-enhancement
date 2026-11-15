@@ -12,3 +12,6 @@ __pycache__/
 # Generated outputs (reproducible via scripts/make_sample.py and demo.py)
 data/sample/
 results/
+
+# Downloaded dataset images (fetch with scripts/download_dataset.py)
+data/night/

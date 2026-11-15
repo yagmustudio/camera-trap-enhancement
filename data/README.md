@@ -1,0 +1,70 @@
+# Data
+
+## `data/night/` — real night-time camera trap images
+
+**Dataset:** [Caltech Camera Traps](https://lila.science/datasets/caltech-camera-traps/)
+(CCT), hosted by LILA BC. 243,100 images from 140 camera locations in the
+Southwestern United States, collected from the NPS and the USGS.
+
+**License:** the dataset page states: *"This data set is released under the
+[Community Data License Agreement (permissive variant)](https://cdla.io/permissive-1-0/)."*
+(SPDX: `CDLA-Permissive-1.0`).
+
+**Citation:** Sara Beery, Grant Van Horn, Pietro Perona. *Recognition in Terra
+Incognita.* Proceedings of the 15th European Conference on Computer Vision
+(ECCV 2018).
+
+**Rights holders** (from the image metadata): Justin Brown (14 images) and
+Erin Boydston (1 image, `5995af6f-…`).
+
+### Download
+
+The images are **not** stored in this repository (`data/night/` is in
+`.gitignore`). Fetch them with:
+
+```bash
+python scripts/download_dataset.py
+```
+
+This downloads 15 JPEG files (about 4.3 MB in total, mostly 2048×1494 pixels)
+from the LILA BC Google Cloud mirror. Files that are already present are
+skipped. The same files are also available from the other mirrors listed on
+the dataset page, e.g.:
+
+```bash
+python scripts/download_dataset.py \
+    --base-url https://lilawildlife.blob.core.windows.net/lila-wildlife/caltech-unzipped/cct_images
+```
+
+The file list, with the camera location, label, capture time and rights
+holder of each image, is `NIGHT_IMAGES` in
+[`scripts/download_dataset.py`](../scripts/download_dataset.py).
+
+### How the night images were selected
+
+The selection was made once from the image-level metadata file
+(`caltech_camera_traps.json.zip`, version `20210113`) and then fixed in the
+download script:
+
+1. **Night by timestamp:** `date_captured` between 22:00 and 03:59.
+2. **One animal:** exactly one label, and that label is an animal (empty
+   frames, cars, birds, insects and lizards excluded).
+3. **Variety:** one randomly chosen image per camera location
+   (Python `random.seed(376)`), shuffled, first 60 kept as candidates.
+4. **Darkness:** the 15 candidates with the lowest mean grayscale brightness
+   were kept (means 13.5–45.6 out of 255).
+
+Step 4 uses brightness on purpose: many CCT night photos are already well lit
+by the infrared flash, and this project is about the dark ones.
+
+### Figures in this repository
+
+`docs/images/week2_comparison.png` shows image `5995af6f-…` (rights holder:
+Erin Boydston) before and after histogram equalization. The equalized half is
+a modified version of the original. It is published under
+CDLA-Permissive-1.0, with the attribution above.
+
+## `data/sample/` — synthetic image
+
+`python scripts/make_sample.py` generates `data/sample/night_deer.png` (not
+committed). The offline demo and the tests use it.
