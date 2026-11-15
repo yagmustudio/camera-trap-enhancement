@@ -1,11 +1,16 @@
-"""Week 1 demo: global histogram equalization of a dark camera trap image.
+"""Histogram equalization demo with quantitative metrics.
 
 Produces a 2x2 figure: before/after images on top, their 0-255 histograms
-below. Runs headless (matplotlib Agg backend), no display needed.
+below. The histogram titles show mean brightness, standard deviation and
+histogram entropy (see src/metrics.py), which are also printed. Runs headless
+(matplotlib Agg backend), no display needed.
 
 Usage:
     python scripts/make_sample.py      # creates the default synthetic input
-    python demo.py                     # or: python demo.py --input deer.jpg
+    python demo.py
+
+    python scripts/download_dataset.py # real night images in data/night/
+    python demo.py --input data/night/5995af6f-23d2-11e8-a6a3-ec086b02610b.jpg
 """
 import argparse
 import sys
@@ -19,17 +24,25 @@ import matplotlib.pyplot as plt  # noqa: E402  (backend must be set first)
 import numpy as np  # noqa: E402
 
 from src.enhancement import equalize_histogram, load_grayscale  # noqa: E402
+from src.metrics import compute_metrics  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent
 DEFAULT_INPUT = REPO_ROOT / "data" / "sample" / "night_deer.png"
-DEFAULT_OUTPUT = REPO_ROOT / "results" / "week1_comparison.png"
+DEFAULT_OUTPUT = REPO_ROOT / "results" / "week2_comparison.png"
 
 BEFORE_COLOR = "#6aa56a"
 AFTER_COLOR = "#e0a040"
 
 
 def describe(img: np.ndarray) -> str:
-    return f"min={img.min():3d}  max={img.max():3d}  mean={img.mean():6.1f}  std={img.std():5.1f}"
+    m = compute_metrics(img)
+    return (f"min={img.min():3d}  max={img.max():3d}  mean={m['mean']:6.1f}  "
+            f"std={m['std']:5.1f}  entropy={m['entropy']:4.2f} bits")
+
+
+def metrics_caption(img: np.ndarray) -> str:
+    m = compute_metrics(img)
+    return f"mean {m['mean']:.1f} | std {m['std']:.1f} | entropy {m['entropy']:.2f} bits"
 
 
 def plot_histogram(ax: plt.Axes, img: np.ndarray, color: str, title: str) -> None:
@@ -53,8 +66,8 @@ def save_comparison(before: np.ndarray, after: np.ndarray, output: Path) -> None
         ax.set_title(title, color=color, fontweight="bold")
         ax.axis("off")
 
-    plot_histogram(axes[1, 0], before, BEFORE_COLOR, "Histogram before")
-    plot_histogram(axes[1, 1], after, AFTER_COLOR, "Histogram after")
+    plot_histogram(axes[1, 0], before, BEFORE_COLOR, f"Histogram before\n{metrics_caption(before)}")
+    plot_histogram(axes[1, 1], after, AFTER_COLOR, f"Histogram after\n{metrics_caption(after)}")
 
     fig.suptitle("Camera Trap Image Enhancement - Histogram Equalization", fontsize=14)
     fig.tight_layout()
