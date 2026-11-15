@@ -6,13 +6,6 @@ import demo
 from src.enhancement import equalize_histogram, load_grayscale
 
 
-@pytest.fixture
-def dark_image() -> np.ndarray:
-    """Underexposed night-like image: all pixels between 0 and 40."""
-    rng = np.random.default_rng(0)
-    return rng.integers(0, 41, size=(120, 160), dtype=np.uint8)
-
-
 def test_output_has_same_shape_and_dtype(dark_image):
     result = equalize_histogram(dark_image)
     assert result.shape == dark_image.shape
