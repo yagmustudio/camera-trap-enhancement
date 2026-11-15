@@ -39,26 +39,28 @@ tests → README. **Tag:** `week-1`.
 
 ---
 
-## Week 2 — Real dataset and quantitative metrics
+## Week 2 — Real dataset and quantitative metrics ✅
 
 **Goal:** move from the synthetic image to real camera trap night photos and
 measure the enhancement with numbers instead of only by eye.
 
 **Deliverables**
-- Choose a public camera trap dataset (candidates: Caltech Camera Traps,
-  Snapshot Serengeti via LILA BC). Add a small curated subset (10–20 night
-  images, license-compatible) or a download script; document the source and
-  license in `data/README.md`.
-- `src/metrics.py`: mean brightness, standard deviation (global contrast),
-  Shannon entropy of the histogram.
-- Extend the demo to print/plot metrics before and after equalization.
+- Dataset: **Caltech Camera Traps** (LILA BC, CDLA-Permissive-1.0).
+  `scripts/download_dataset.py` fetches 15 dark night images (timestamp
+  22:00–03:59, one animal, one per camera, darkest by mean brightness) into
+  the git-ignored `data/night/`. Source, license and selection are documented
+  in `data/README.md`.
+- `src/metrics.py`: `mean_brightness`, `contrast_std`, `histogram_entropy`
+  (256-bin Shannon entropy in bits) and `compute_metrics`.
+- The demo prints the metrics and shows them in the histogram titles of the
+  figure.
 
 **Tests:** metrics on hand-computed arrays (constant image → std 0, entropy 0;
 two equally frequent values → entropy 1 bit); on dark inputs global HE raises
 mean and std but never raises histogram entropy (it only remaps/merges bins).
 
 **Commits:** dataset notes/download script → metrics module → metric tests →
-demo update. **Tag:** `week-2`.
+demo update → README. **Tag:** `week-2`.
 
 ---
 
