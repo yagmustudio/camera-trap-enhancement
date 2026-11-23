@@ -3,12 +3,13 @@
 Week 3 scope: load an image as 8-bit grayscale and enhance it with
 
 * global histogram equalization (``equalize_histogram``),
+* contrast limited adaptive histogram equalization (``apply_clahe``),
 * gamma correction through a lookup table (``gamma_correction``).
 """
 import math
 import numbers
 from pathlib import Path
-from typing import Union
+from typing import Tuple, Union
 
 import cv2
 import numpy as np
@@ -96,6 +97,41 @@ def equalize_histogram(img: np.ndarray) -> np.ndarray:
     """
     gray = _as_grayscale_uint8(img, "equalize")
     return cv2.equalizeHist(gray)
+
+
+def apply_clahe(img: np.ndarray, clip_limit: float = 2.0,
+                tile_grid: Tuple[int, int] = (8, 8)) -> np.ndarray:
+    """Apply CLAHE (contrast limited adaptive histogram equalization).
+
+    The image is split into ``tile_grid`` tiles (OpenCV order: tiles across,
+    tiles down). Each tile is equalized on its own histogram after clipping
+    the histogram at ``clip_limit`` (relative to a flat histogram), and the
+    tiles are blended with bilinear interpolation. A small ``clip_limit``
+    gives a mild change; a large one approaches per-tile equalization.
+    Input handling is the same as in ``equalize_histogram``.
+
+    Returns:
+        A new uint8 array; the input is not modified.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: invalid image, ``clip_limit`` is not a finite number > 0,
+            or ``tile_grid`` is not a tuple of two positive integers.
+    """
+    # OpenCV treats clipLimit <= 0 as "no clipping" (plain AHE), which is a
+    # different method, so it is rejected instead of being passed through.
+    if not _is_finite_positive_number(clip_limit):
+        raise ValueError(f"clip_limit must be a finite number > 0, got {clip_limit!r}")
+    # A zero-sized tile grid crashes the process inside OpenCV (division by zero).
+    if not (isinstance(tile_grid, tuple) and len(tile_grid) == 2 and all(
+            isinstance(n, numbers.Integral) and not isinstance(n, bool) and n > 0
+            for n in tile_grid)):
+        raise ValueError(f"tile_grid must be a tuple of two positive integers, got {tile_grid!r}")
+    gray = _as_grayscale_uint8(img, "apply CLAHE to")
+
+    clahe = cv2.createCLAHE(clipLimit=float(clip_limit),
+                            tileGridSize=(int(tile_grid[0]), int(tile_grid[1])))
+    return clahe.apply(gray)
 
 
 def gamma_correction(img: np.ndarray, gamma: float) -> np.ndarray:
