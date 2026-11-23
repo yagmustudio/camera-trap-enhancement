@@ -1,8 +1,12 @@
 """Core enhancement functions for dark camera trap images.
 
-Week 1 scope: load an image as 8-bit grayscale and apply global
-histogram equalization with OpenCV.
+Week 3 scope: load an image as 8-bit grayscale and enhance it with
+
+* global histogram equalization (``equalize_histogram``),
+* gamma correction through a lookup table (``gamma_correction``).
 """
+import math
+import numbers
 from pathlib import Path
 from typing import Union
 
@@ -32,17 +36,16 @@ def load_grayscale(path: PathLike) -> np.ndarray:
     return img
 
 
-def equalize_histogram(img: np.ndarray) -> np.ndarray:
-    """Apply global histogram equalization to an 8-bit image.
+def _as_grayscale_uint8(img: np.ndarray, operation: str) -> np.ndarray:
+    """Validate an 8-bit image and return it as a contiguous 2-D array.
 
-    ``cv2.equalizeHist`` only accepts 8-bit single-channel input, so:
-
-    * 3-channel (BGR) and 4-channel (BGRA) images are converted to grayscale;
-      the result is then a 2-D array with the same height and width.
+    * 3-channel (BGR) and 4-channel (BGRA) images are converted to grayscale,
+      single-channel 3-D arrays are squeezed to 2-D.
     * Non-uint8 images are rejected instead of being silently rescaled.
 
-    Returns:
-        A new uint8 array; the input is not modified.
+    ``operation`` is used in the error message for empty images.
+    The returned array may share memory with ``img``; callers must not
+    modify it in place.
 
     Raises:
         TypeError: ``img`` is not a NumPy array.
@@ -51,7 +54,7 @@ def equalize_histogram(img: np.ndarray) -> np.ndarray:
     if not isinstance(img, np.ndarray):
         raise TypeError(f"Expected a numpy.ndarray, got {type(img).__name__}")
     if img.size == 0:
-        raise ValueError("Cannot equalize an empty image")
+        raise ValueError(f"Cannot {operation} an empty image")
     if img.dtype != np.uint8:
         raise ValueError(f"Expected an 8-bit (uint8) image, got dtype {img.dtype}")
 
@@ -68,4 +71,52 @@ def equalize_histogram(img: np.ndarray) -> np.ndarray:
     elif img.ndim != 2:
         raise ValueError(f"Expected a 2-D or 3-D image array, got {img.ndim} dimensions")
 
-    return cv2.equalizeHist(np.ascontiguousarray(img))
+    return np.ascontiguousarray(img)
+
+
+def _is_finite_positive_number(value: object) -> bool:
+    """True for real, finite numbers > 0; ``bool`` is not accepted as a number."""
+    return (isinstance(value, numbers.Real) and not isinstance(value, bool)
+            and math.isfinite(value) and value > 0)
+
+
+def equalize_histogram(img: np.ndarray) -> np.ndarray:
+    """Apply global histogram equalization to an 8-bit image.
+
+    ``cv2.equalizeHist`` only accepts 8-bit single-channel input, so color
+    images are converted to grayscale first (the result is then a 2-D array
+    with the same height and width) and non-uint8 images are rejected.
+
+    Returns:
+        A new uint8 array; the input is not modified.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: empty image, unsupported dtype or channel layout.
+    """
+    gray = _as_grayscale_uint8(img, "equalize")
+    return cv2.equalizeHist(gray)
+
+
+def gamma_correction(img: np.ndarray, gamma: float) -> np.ndarray:
+    """Apply power-law (gamma) correction through a 256-entry lookup table.
+
+    Each level ``i`` is mapped to ``round(255 * (i / 255) ** gamma)``.
+    ``gamma < 1`` brightens dark images, ``gamma > 1`` darkens them and
+    ``gamma == 1`` returns an identical copy. Input handling is the same as
+    in ``equalize_histogram``.
+
+    Returns:
+        A new uint8 array; the input is not modified.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: invalid image, or ``gamma`` is not a finite number > 0.
+    """
+    if not _is_finite_positive_number(gamma):
+        raise ValueError(f"gamma must be a finite number > 0, got {gamma!r}")
+    gray = _as_grayscale_uint8(img, "gamma-correct")
+
+    levels = np.arange(256, dtype=np.float64) / 255.0
+    lut = np.clip(np.round(255.0 * levels ** float(gamma)), 0, 255).astype(np.uint8)
+    return cv2.LUT(gray, lut)
