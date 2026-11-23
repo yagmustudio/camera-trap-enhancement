@@ -59,10 +59,15 @@ by the infrared flash, and this project is about the dark ones.
 
 ### Figures in this repository
 
-`docs/images/week2_comparison.png` shows image `5995af6f-…` (rights holder:
-Erin Boydston) before and after histogram equalization. The equalized half is
-a modified version of the original. It is published under
-CDLA-Permissive-1.0, with the attribution above.
+Both figures show image `5995af6f-…` (rights holder: Erin Boydston):
+
+- `docs/images/week2_comparison.png`: before and after global histogram
+  equalization.
+- `docs/images/week3_comparison.png`: the original next to global HE, CLAHE
+  and gamma correction.
+
+The enhanced panels are modified versions of the original. They are published
+under CDLA-Permissive-1.0, with the attribution above.
 
 ## `data/sample/` — synthetic image
 

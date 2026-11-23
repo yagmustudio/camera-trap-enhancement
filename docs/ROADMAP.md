@@ -64,23 +64,26 @@ demo update → README. **Tag:** `week-2`.
 
 ---
 
-## Week 3 — CLAHE and gamma correction
+## Week 3 — CLAHE and gamma correction ✅
 
 **Goal:** compare global HE with two alternatives that are often better for
 night images.
 
 **Deliverables**
-- `src/enhancement.py`: `apply_clahe(img, clip_limit, tile_grid)` and
-  `gamma_correction(img, gamma)` (lookup-table based).
-- Side-by-side figure: original / global HE / CLAHE / gamma, with histograms.
-- Short written discussion of over-enhancement and noise amplification in
-  global HE vs. CLAHE.
+- `src/enhancement.py`: `apply_clahe(img, clip_limit=2.0, tile_grid=(8, 8))`
+  and `gamma_correction(img, gamma)` (lookup-table based), sharing one input
+  validation helper with `equalize_histogram`.
+- `demo.py`: side-by-side figure original / global HE / CLAHE / gamma, with
+  histograms and metrics; `--clip-limit`, `--tile-grid`, `--gamma` options.
+- Written discussion of over-enhancement, noise amplification, entropy and the
+  camera info bar in the README ("Discussion: global HE vs. CLAHE").
 
 **Tests:** output shape/dtype; gamma = 1 is the identity; gamma < 1 brightens
 a dark image; CLAHE with tiny clip limit changes the image less than global HE;
 invalid parameters raise `ValueError`.
 
-**Commits:** gamma → CLAHE → comparison figure → tests. **Tag:** `week-3`.
+**Commits:** gamma → CLAHE → comparison figure → tests → README.
+**Tag:** `week-3`.
 
 ---
 
