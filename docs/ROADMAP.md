@@ -87,22 +87,33 @@ invalid parameters raise `ValueError`.
 
 ---
 
-## Week 4 — Color images and noise handling
+## Week 4 — Color images and noise handling ✅
 
 **Goal:** support color camera trap images and limit the noise that
 equalization amplifies.
 
 **Deliverables**
-- Color enhancement that equalizes only the luminance channel (Y in YCrCb or
-  L in LAB) and keeps chroma unchanged, instead of the Week 1 grayscale
-  conversion.
-- Optional pre-filtering before enhancement: Gaussian, median and bilateral
-  filters; compare noise level in flat regions before/after.
+- `src/enhancement.py`: `load_color(path)` and `enhance_color(img, method,
+  **params)`: HE, CLAHE or gamma on the Y channel of YCrCb only, Cr/Cb kept,
+  alpha kept for BGRA. The grayscale functions keep their Week 1–3 behaviour.
+- `denoise(img, method, **params)`: Gaussian, median and bilateral filters
+  for grayscale and color images, with parameters validated before OpenCV.
+- `src/metrics.py`: `noise_std(img, region)` (the Week 3 sky-noise
+  measurement, now reproducible); `scripts/noise_table.py` prints it for every
+  filter + method combination.
+- `demo.py`: `--color` and `--denoise` with filter options; metrics and
+  histograms on the Y channel for color images. `make_sample.py --color`
+  creates a synthetic color scene, because the real infrared photos contain no
+  color.
+- README discussion of color clipping and of noise reduction vs. detail loss.
 
-**Tests:** chroma channels unchanged by luminance-only HE; output stays
-3-channel uint8; denoising reduces std of a noisy flat patch.
+**Tests:** chroma channels unchanged by luminance-only HE wherever no clipping
+is needed; gray-in-BGR matches the grayscale result; output stays 3-channel
+uint8; input not modified; invalid methods and filter parameters raise
+`ValueError`; every filter reduces the std of a noisy flat patch; the demo
+writes a figure for color input and exits with 1 on invalid filter options.
 
-**Commits:** color pipeline → pre-filters → tests → demo update.
+**Commits:** color pipeline → pre-filters → tests → demo update → README.
 **Tag:** `week-4`.
 
 ---

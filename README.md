@@ -3,7 +3,8 @@
 **Course:** CENG376 – Image Processing (term project)
 
 Making night-time wildlife photos visible with **histogram equalization**,
-**CLAHE** and **gamma correction**.
+**CLAHE** and **gamma correction**, for grayscale and color images, with
+optional **noise filtering** before enhancement.
 
 ![Week 3 result: original, global HE, CLAHE and gamma correction of a real night photo, with histograms and metrics](docs/images/week3_comparison.png)
 
@@ -20,11 +21,11 @@ trees and the grass are hard or impossible to see.
 
 ## Method
 
-All methods work on 8-bit grayscale images and live in `src/enhancement.py`.
-They share one input check: `cv2.imread` returns `None` instead of raising,
-and the OpenCV functions accept only 8-bit images, so missing files, empty
-images and non-uint8 data raise clear errors, and color images are converted
-to grayscale.
+All methods live in `src/enhancement.py` and work on 8-bit images. They
+share one input check: `cv2.imread` returns `None` instead of raising, and the
+OpenCV functions accept only 8-bit images, so missing files, empty images and
+non-uint8 data raise clear errors. The three grayscale methods below convert
+color input to grayscale; `enhance_color` keeps the colors instead.
 
 **Global histogram equalization** (`equalize_histogram`) remaps every pixel
 through the cumulative histogram of the whole image, so the levels spread over
@@ -47,13 +48,38 @@ the mapping can get, which limits how much noise is amplified.
 (`cv2.LUT`). `gamma < 1` brightens dark images, `gamma > 1` darkens them, and
 `gamma = 1` leaves the image unchanged.
 
-The effect is measured with three metrics from `src/metrics.py`:
+**Color images** (`enhance_color(img, method, **params)`, `method` is `"he"`,
+`"clahe"` or `"gamma"`) convert BGR to YCrCb, apply the grayscale method to
+the luminance channel Y only, keep the chroma channels Cr and Cb, and convert
+back. Equalizing B, G and R separately would shift the colors. BGRA input keeps
+its alpha channel; grayscale input is passed to the grayscale method. LAB
+(equalizing L) would work the same way; YCrCb was chosen because OpenCV converts
+8-bit images to it directly. Converting back clips R, G and B to 0–255, so a
+saturated pixel whose luminance is pushed very high cannot keep its exact
+color; see the discussion below.
+
+**Noise filtering** (`denoise(img, method, **params)`) runs before
+enhancement, since HE strongly amplifies noise in dark flat regions:
+
+| Filter | Parameters (default) | Behaviour |
+|--------|----------------------|-----------|
+| `gaussian` | `ksize` odd (5), `sigma` ≥ 0 (0 = from `ksize`) | weighted average; blurs noise and edges alike |
+| `median` | `ksize` odd ≥ 3 (5) | removes outliers, keeps straight edges |
+| `bilateral` | `d` (9), `sigma_color` (75), `sigma_space` (75) | averages only similar values; edge-preserving |
+
+All parameters are checked before they reach OpenCV, because OpenCV does not
+reject everything: `cv2.bilateralFilter` with a NaN sigma silently returns an
+all-black image.
+
+The effect is measured with metrics from `src/metrics.py` (for color images,
+on the Y channel):
 
 | Metric | Meaning | Expected change after global HE |
 |--------|---------|---------------------------------|
 | Mean brightness | average pixel value (0–255) | goes up for dark images |
 | Standard deviation | global contrast | goes up for dark images |
 | Histogram entropy | Shannon entropy of the 256-bin histogram, in bits | never goes up (bins are only remapped or merged) |
+| Noise (`noise_std`) | std of image minus a Gaussian-blurred copy (σ = 3 px), in a chosen region | goes up strongly in dark flat regions |
 
 ## Project structure
 
@@ -61,11 +87,13 @@ The effect is measured with three metrics from `src/metrics.py`:
 camera-trap-enhancement/
 ├── demo.py                       # original / HE / CLAHE / gamma figure with metrics (headless)
 ├── src/
-│   ├── enhancement.py            # load_grayscale(), equalize_histogram(), apply_clahe(), gamma_correction()
-│   └── metrics.py                # mean, std, histogram entropy
+│   ├── enhancement.py            # load_grayscale(), load_color(), equalize_histogram(), apply_clahe(),
+│   │                             # gamma_correction(), enhance_color(), denoise()
+│   └── metrics.py                # mean, std, histogram entropy, noise_std()
 ├── scripts/
-│   ├── make_sample.py            # synthetic dark night scene for offline demos
-│   └── download_dataset.py       # 15 real night images -> data/night/
+│   ├── make_sample.py            # synthetic dark night scene (grayscale or --color)
+│   ├── download_dataset.py       # 15 real night images -> data/night/
+│   └── noise_table.py            # noise of every pre-filter + method combination
 ├── data/README.md                # dataset source, license, selection method
 ├── tests/                        # pytest unit tests (offline)
 └── docs/
@@ -90,25 +118,43 @@ pip install -r requirements.txt
 ```bash
 # Synthetic sample (offline)
 python scripts/make_sample.py      # -> data/sample/night_deer.png
-python demo.py                     # -> results/week3_comparison.png
+python demo.py                     # -> results/week4_comparison.png
+
+# Synthetic color sample, luminance-only enhancement
+python scripts/make_sample.py --color   # -> data/sample/night_deer_color.png
+python demo.py --color --input data/sample/night_deer_color.png --output results/color_comparison.png
 
 # Real night photos from Caltech Camera Traps (about 4.3 MB, see data/README.md)
 python scripts/download_dataset.py # -> data/night/*.jpg
 python demo.py --input data/night/5995af6f-23d2-11e8-a6a3-ec086b02610b.jpg \
                --output results/coyote_comparison.png
 
+# The same photo with a bilateral filter before enhancement, and the noise table
+python demo.py --input data/night/5995af6f-23d2-11e8-a6a3-ec086b02610b.jpg \
+               --denoise bilateral --output results/coyote_bilateral.png
+python scripts/noise_table.py      # sky noise for every filter + method
+
 # Your own photo and other parameters
-python demo.py --input deer.jpg --output results/deer_comparison.png \
-               --clip-limit 4 --tile-grid 16 16 --gamma 0.4
+python demo.py --input deer.jpg --output results/deer_comparison.png --color \
+               --clip-limit 4 --tile-grid 16 16 --gamma 0.4 --denoise median --ksize 3
 ```
 
 | Option | Default | Meaning |
 |--------|---------|---------|
+| `--color` | off | read in color, enhance only the luminance (Y); metrics and histograms on Y |
 | `--clip-limit` | `2.0` | CLAHE clip limit, must be > 0 |
 | `--tile-grid COLS ROWS` | `8 8` | CLAHE tiles across and down, positive integers |
 | `--gamma` | `0.5` | gamma exponent, must be > 0 (< 1 brightens) |
+| `--denoise` | `none` | `none`, `gaussian`, `median` or `bilateral`, applied before HE, CLAHE and gamma |
+| `--ksize` | `5` | gaussian/median kernel size, odd (median: ≥ 3) |
+| `--sigma` | `0` | gaussian sigma, ≥ 0 (0 = derived from `--ksize`) |
+| `--diameter` | `9` | bilateral neighbourhood diameter, > 0 |
+| `--sigma-color`, `--sigma-space` | `75` | bilateral sigmas, > 0 |
 
-An invalid value, such as `--gamma 0`, prints `Error: ...` and exits with code 1.
+An invalid value, such as `--gamma 0` or `--denoise median --ksize 4`, prints
+`Error: ...`, writes no figure and exits with code 1. Filter options without
+`--denoise` are an error too. An unknown `--denoise` name is rejected by
+argparse (exit code 2).
 
 The demo uses matplotlib's `Agg` backend, so no display is needed. It prints
 the metrics of every method, e.g. for the synthetic sample:
@@ -163,12 +209,16 @@ but the coyote and the ground texture stand out.
 **Noise amplification.** The slope of the HE mapping is proportional to the
 histogram height, and the dark sky falls in the tallest bins. So HE stretches
 exactly the levels where the sensor noise lives. In the top fifth of the
-coyote image (sky only), the high-frequency noise was measured as the standard
-deviation of the image minus a Gaussian-blurred copy (σ = 3 px):
+coyote image (sky only), the high-frequency noise was measured with
+`noise_std`: the standard deviation of the image minus a Gaussian-blurred copy
+(σ = 3 px). `python scripts/noise_table.py` prints these numbers:
 
 | Original | Global HE | CLAHE | Gamma 0.5 |
 |---------:|----------:|------:|----------:|
-| 1.0 | 25.6 | 2.9 | 3.3 |
+| 1.0 | 25.6 | 2.8 | 3.3 |
+
+(In Week 3 this was measured with a one-off script that blurred in 8-bit and
+gave 2.9 for CLAHE. `noise_std` blurs in floating point.)
 
 Global HE turns about ±1 level of sensor noise into about ±26 levels: the
 grainy sky in the HE column of the figure. Because CLAHE clips each bin before
@@ -199,8 +249,102 @@ Metrics on real camera trap photos should therefore exclude the info bar.
 the project slide), but it over-brightens the scene and amplifies noise
 strongly. CLAHE gives the most natural result with the least noise. Gamma
 correction is the simplest option and is predictable, but it raises
-brightness more than contrast. Week 4 handles noise directly with filtering
+brightness more than contrast. The next section tries to reduce the noise
 before enhancement.
+
+## Discussion: color images and noise filtering (Week 4)
+
+### Do the real photos contain color?
+
+No. All 15 downloaded Caltech night photos are stored as 3-channel JPEGs, but
+they are infrared shots. In the scene, every pixel has B = G = R, i.e.
+Cr = Cb = 128 exactly. In 14 of the 15 images, the only chroma is in the bottom
+23 rows (rows 1471–1493), where the camera prints colored symbols in its info
+strip: about 0.14 % of the pixels. The coyote image has no chroma at all, and
+`demo.py --color` on it gives a result byte-identical to the grayscale path.
+The color pipeline is therefore demonstrated on a synthetic scene:
+`make_sample.py --color` tints the Week 1 night scene (bluish forest, green
+grass, brown deer) and adds independent noise to each channel.
+
+![Week 4 color result: synthetic color night scene, enhanced on the luminance channel only](docs/images/week4_color.png)
+
+*Synthetic image generated by `scripts/make_sample.py --color`. Histograms and
+metrics are computed on the Y channel.*
+
+| Synthetic color scene (Y channel) | Mean | Std | Entropy (bits) |
+|-----------------------------------|-----:|----:|---------------:|
+| Original | 13.9 | 7.6 | 4.69 |
+| Global HE | 133.4 | 72.3 | 4.74 |
+| CLAHE | 30.4 | 12.7 | 5.33 |
+| Gamma 0.5 | 57.3 | 16.6 | 4.69 |
+
+The colors survive: the deer stays brown and the grass green. Two side effects
+of going back from YCrCb to BGR are visible in the numbers:
+
+- **Clipping.** With global HE, 5.7 % of the pixels (the brightest, most
+  saturated ones, mainly the deer) need an R, G or B value outside 0–255 for
+  their new luminance. That channel is clipped, so Cr/Cb measured on the
+  output move by up to 11 levels for these pixels, and the highest output Y is
+  253 instead of 255. For every other pixel, Cr and Cb are unchanged exactly
+  (`tests/test_color.py` checks this). Because Cr/Cb are color *differences*,
+  the same chroma on a much brighter pixel also looks paler: the equalized deer
+  is almost white.
+- **Entropy.** HE maps the 43 input Y levels to 35, but after the round trip
+  through 8-bit BGR, rounding spreads them to 45 levels. So the entropy measured
+  on the output Y can go up slightly (4.69 → 4.74), unlike in the grayscale
+  case. On the Y channel *before* conversion back, it still never goes up.
+
+### Does filtering before enhancement help?
+
+Sky noise (`noise_std`, top fifth of the coyote image) with each filter at its
+default parameters, from `python scripts/noise_table.py`:
+
+| Pre-filter | Filter only | + Global HE | + CLAHE | + Gamma 0.5 |
+|------------|------------:|------------:|--------:|------------:|
+| none | 0.97 | 25.56 | 2.84 | 3.32 |
+| Gaussian 5×5 | 0.74 | 22.02 | 2.18 | 2.50 |
+| median 5 | 0.64 | 20.23 | 1.87 | 2.17 |
+| bilateral (9, 75, 75) | 0.45 | 16.71 | 1.33 | 1.52 |
+
+![Week 4 noise result: bilateral filter before global HE, CLAHE and gamma on the coyote photo](docs/images/week4_denoise.png)
+
+*Coyote at night, Caltech Camera Traps image `5995af6f-…` (rights holder:
+Erin Boydston; [LILA BC](https://lila.science/datasets/caltech-camera-traps/),
+[CDLA-Permissive-1.0](https://cdla.io/permissive-1-0/)). The three right
+columns are modified versions of the original (bilateral filter, then global
+HE, CLAHE or gamma).*
+
+Every filter lowers the noise, and the bilateral filter lowers it most (to
+46 %). But the gain after global HE is smaller than the gain before it.
+A filter narrows the histogram of the dark sky, so HE stretches those few
+levels even more steeply: HE amplifies the sky noise 26× without a filter and
+30×, 32× and 37× after the Gaussian, median and bilateral filters. Even with
+the bilateral filter, the HE sky (16.7) is still far noisier than CLAHE
+without any filter (2.8). The figure shows this: the HE sky is still grainy,
+just with coarser grain.
+
+**The price is detail.** On the ground (rows 60–90 %), the filters remove
+almost the same share of high-frequency content as in the sky:
+
+| Pre-filter | Sky noise kept | Ground texture kept |
+|------------|---------------:|--------------------:|
+| Gaussian 5×5 | 76 % | 74 % |
+| median 5 | 66 % | 65 % |
+| bilateral (9, 75, 75) | 46 % | 44 % |
+
+The ground texture (`noise_std` 1.95) is only about twice the sky noise (0.97),
+so no filter can tell them apart. The bilateral filter is edge-preserving only
+for edges much larger than `sigma_color`. With the default of 75 it acts like a
+plain blur on these 1–2 level details, and even `--sigma-color 5` keeps 54 %
+of the ground texture against 49 % of the sky noise. The filters do keep strong
+edges: the coyote's outline and the info bar text survive. On a synthetic
+step edge, median and bilateral keep the edge sharper than a Gaussian
+(`tests/test_denoise.py`).
+
+**Conclusion.** For these infrared night photos, the choice of enhancement
+method matters far more than pre-filtering: CLAHE without a filter is less
+noisy than any filter + global HE. A filter is worth it before CLAHE or
+gamma when a smoother look is preferred over fine ground texture.
 
 ## Tests
 

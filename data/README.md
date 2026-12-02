@@ -59,17 +59,30 @@ by the infrared flash, and this project is about the dark ones.
 
 ### Figures in this repository
 
-Both figures show image `5995af6f-…` (rights holder: Erin Boydston):
+These figures show image `5995af6f-…` (rights holder: Erin Boydston):
 
 - `docs/images/week2_comparison.png`: before and after global histogram
   equalization.
 - `docs/images/week3_comparison.png`: the original next to global HE, CLAHE
   and gamma correction.
+- `docs/images/week4_denoise.png`: the original next to a bilateral filter
+  followed by global HE, CLAHE and gamma correction.
 
 The enhanced panels are modified versions of the original. They are published
 under CDLA-Permissive-1.0, with the attribution above.
 
-## `data/sample/` — synthetic image
+`docs/images/week4_color.png` uses only the synthetic color image (see below).
 
-`python scripts/make_sample.py` generates `data/sample/night_deer.png` (not
-committed). The offline demo and the tests use it.
+### Color content
+
+The images are stored as 3-channel JPEGs but are infrared and contain no
+scene color: every pixel has B = G = R, except the colored symbols in the
+bottom 23 rows of the camera's info strip (about 0.14 % of the pixels) in 14
+of the 15 images. The coyote image `5995af6f-…` has no color at all.
+
+## `data/sample/` — synthetic images
+
+`python scripts/make_sample.py` generates `data/sample/night_deer.png`, and
+`python scripts/make_sample.py --color` a tinted color version,
+`data/sample/night_deer_color.png` (neither is committed). The offline demo
+uses them; the tests generate their own images.
