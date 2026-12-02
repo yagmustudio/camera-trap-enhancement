@@ -1,20 +1,35 @@
 """Core enhancement functions for dark camera trap images.
 
-Week 3 scope: load an image as 8-bit grayscale and enhance it with
+Week 4 scope: load an image (8-bit grayscale or BGR color) and enhance it with
 
 * global histogram equalization (``equalize_histogram``),
 * contrast limited adaptive histogram equalization (``apply_clahe``),
-* gamma correction through a lookup table (``gamma_correction``).
+* gamma correction through a lookup table (``gamma_correction``),
+
+either on a grayscale image or, for color images, on the luminance channel
+only (``enhance_color``).
 """
 import math
 import numbers
 from pathlib import Path
-from typing import Tuple, Union
+from typing import Any, Callable, Dict, Tuple, Union
 
 import cv2
 import numpy as np
 
 PathLike = Union[str, Path]
+
+
+def _read_image(path: PathLike, flags: int) -> np.ndarray:
+    """``cv2.imread`` with explicit errors instead of a silent ``None``."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Image file not found: {path}")
+
+    img = cv2.imread(str(path), flags)
+    if img is None:
+        raise ValueError(f"Could not decode image (unsupported or corrupted file): {path}")
+    return img
 
 
 def load_grayscale(path: PathLike) -> np.ndarray:
@@ -27,26 +42,26 @@ def load_grayscale(path: PathLike) -> np.ndarray:
         FileNotFoundError: the path does not point to an existing file.
         ValueError: the file exists but OpenCV cannot decode it as an image.
     """
-    path = Path(path)
-    if not path.is_file():
-        raise FileNotFoundError(f"Image file not found: {path}")
-
-    img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
-    if img is None:
-        raise ValueError(f"Could not decode image (unsupported or corrupted file): {path}")
-    return img
+    return _read_image(path, cv2.IMREAD_GRAYSCALE)
 
 
-def _as_grayscale_uint8(img: np.ndarray, operation: str) -> np.ndarray:
-    """Validate an 8-bit image and return it as a contiguous 2-D array.
+def load_color(path: PathLike) -> np.ndarray:
+    """Read an image from disk as a 3-channel BGR uint8 array.
 
-    * 3-channel (BGR) and 4-channel (BGRA) images are converted to grayscale,
-      single-channel 3-D arrays are squeezed to 2-D.
-    * Non-uint8 images are rejected instead of being silently rescaled.
+    Grayscale files are returned with three identical channels; an alpha
+    channel in the file is dropped.
+
+    Raises:
+        FileNotFoundError: the path does not point to an existing file.
+        ValueError: the file exists but OpenCV cannot decode it as an image.
+    """
+    return _read_image(path, cv2.IMREAD_COLOR)
+
+
+def _check_uint8_image(img: np.ndarray, operation: str) -> None:
+    """Accept non-empty uint8 arrays: 2-D, or 3-D with 1, 3 or 4 channels.
 
     ``operation`` is used in the error message for empty images.
-    The returned array may share memory with ``img``; callers must not
-    modify it in place.
 
     Raises:
         TypeError: ``img`` is not a NumPy array.
@@ -58,21 +73,54 @@ def _as_grayscale_uint8(img: np.ndarray, operation: str) -> np.ndarray:
         raise ValueError(f"Cannot {operation} an empty image")
     if img.dtype != np.uint8:
         raise ValueError(f"Expected an 8-bit (uint8) image, got dtype {img.dtype}")
+    if img.ndim == 3:
+        if img.shape[2] not in (1, 3, 4):
+            raise ValueError(f"Unsupported number of channels: {img.shape[2]}")
+    elif img.ndim != 2:
+        raise ValueError(f"Expected a 2-D or 3-D image array, got {img.ndim} dimensions")
 
+
+def _as_grayscale_uint8(img: np.ndarray, operation: str) -> np.ndarray:
+    """Validate an 8-bit image and return it as a contiguous 2-D array.
+
+    * 3-channel (BGR) and 4-channel (BGRA) images are converted to grayscale,
+      single-channel 3-D arrays are squeezed to 2-D.
+    * Non-uint8 images are rejected instead of being silently rescaled.
+
+    The returned array may share memory with ``img``; callers must not
+    modify it in place.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: empty image, unsupported dtype or channel layout.
+    """
+    _check_uint8_image(img, operation)
     if img.ndim == 3:
         channels = img.shape[2]
         if channels == 1:
             img = img[:, :, 0]
         elif channels == 3:
             img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        elif channels == 4:
-            img = cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY)
         else:
-            raise ValueError(f"Unsupported number of channels: {channels}")
-    elif img.ndim != 2:
-        raise ValueError(f"Expected a 2-D or 3-D image array, got {img.ndim} dimensions")
-
+            img = cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY)
     return np.ascontiguousarray(img)
+
+
+def _is_positive_integer(value: object) -> bool:
+    """True for integers > 0 (including NumPy integers); ``bool`` is rejected."""
+    return isinstance(value, numbers.Integral) and not isinstance(value, bool) and value > 0
+
+
+def _select_method(kind: str, method: object, table: Dict[str, Any], params: Dict[str, Any],
+                   allowed: Dict[str, Tuple[str, ...]]) -> Any:
+    """Look up ``method`` in ``table`` and reject parameters it does not take."""
+    if not isinstance(method, str) or method not in table:
+        choices = ", ".join(repr(name) for name in sorted(table))
+        raise ValueError(f"{kind} method must be one of {choices}, got {method!r}")
+    unexpected = sorted(set(params) - set(allowed[method]))
+    if unexpected:
+        raise ValueError(f"Unexpected parameter(s) for {kind} method {method!r}: {', '.join(unexpected)}")
+    return table[method]
 
 
 def _is_finite_positive_number(value: object) -> bool:
@@ -123,9 +171,8 @@ def apply_clahe(img: np.ndarray, clip_limit: float = 2.0,
     if not _is_finite_positive_number(clip_limit):
         raise ValueError(f"clip_limit must be a finite number > 0, got {clip_limit!r}")
     # A zero-sized tile grid crashes the process inside OpenCV (division by zero).
-    if not (isinstance(tile_grid, tuple) and len(tile_grid) == 2 and all(
-            isinstance(n, numbers.Integral) and not isinstance(n, bool) and n > 0
-            for n in tile_grid)):
+    if not (isinstance(tile_grid, tuple) and len(tile_grid) == 2
+            and all(_is_positive_integer(n) for n in tile_grid)):
         raise ValueError(f"tile_grid must be a tuple of two positive integers, got {tile_grid!r}")
     gray = _as_grayscale_uint8(img, "apply CLAHE to")
 
@@ -156,3 +203,60 @@ def gamma_correction(img: np.ndarray, gamma: float) -> np.ndarray:
     levels = np.arange(256, dtype=np.float64) / 255.0
     lut = np.clip(np.round(255.0 * levels ** float(gamma)), 0, 255).astype(np.uint8)
     return cv2.LUT(gray, lut)
+
+
+# Grayscale enhancement functions that ``enhance_color`` applies to luminance,
+# with the keyword parameters each one accepts.
+_ENHANCERS: Dict[str, Callable[..., np.ndarray]] = {
+    "he": equalize_histogram,
+    "clahe": apply_clahe,
+    "gamma": gamma_correction,
+}
+_ENHANCER_PARAMS: Dict[str, Tuple[str, ...]] = {
+    "he": (),
+    "clahe": ("clip_limit", "tile_grid"),
+    "gamma": ("gamma",),
+}
+
+
+def enhance_color(img: np.ndarray, method: str = "he", **params: Any) -> np.ndarray:
+    """Enhance the luminance of an image and keep its colors.
+
+    ``method`` is ``"he"`` (``equalize_histogram``), ``"clahe"``
+    (``apply_clahe``; optional ``clip_limit``, ``tile_grid``) or ``"gamma"``
+    (``gamma_correction``; ``gamma`` is required).
+
+    * BGR input is converted to YCrCb, the method is applied to the Y channel
+      only, Cr and Cb are left untouched, and the result is converted back.
+    * BGRA input is handled the same way; the alpha channel is copied
+      unchanged and a 4-channel image is returned.
+    * 2-D and single-channel ``(H, W, 1)`` input has no color, so the
+      grayscale function is applied directly and a 2-D image is returned.
+
+    Conversion back to BGR clips to 0-255. A saturated color whose new
+    luminance is very high (or very low) does not fit in that range, so for
+    those pixels R, G or B is clipped and Cr/Cb measured on the output
+    differ slightly from the input. All other pixels keep Cr and Cb exactly.
+
+    Returns:
+        A new uint8 array; the input is not modified.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: invalid image, unknown ``method``, a parameter the method
+            does not take, a missing ``gamma``, or an invalid parameter value.
+    """
+    enhance = _select_method("enhancement", method, _ENHANCERS, params, _ENHANCER_PARAMS)
+    if method == "gamma" and "gamma" not in params:
+        raise ValueError("enhancement method 'gamma' requires the parameter gamma")
+    _check_uint8_image(img, "enhance")
+
+    if img.ndim == 2 or img.shape[2] == 1:
+        return enhance(img, **params)
+
+    ycrcb = cv2.cvtColor(np.ascontiguousarray(img[:, :, :3]), cv2.COLOR_BGR2YCrCb)
+    ycrcb[:, :, 0] = enhance(ycrcb[:, :, 0], **params)
+    result = cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
+    if img.shape[2] == 4:
+        result = np.dstack([result, img[:, :, 3]])
+    return result
