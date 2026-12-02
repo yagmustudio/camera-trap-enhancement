@@ -7,7 +7,8 @@ Week 4 scope: load an image (8-bit grayscale or BGR color) and enhance it with
 * gamma correction through a lookup table (``gamma_correction``),
 
 either on a grayscale image or, for color images, on the luminance channel
-only (``enhance_color``).
+only (``enhance_color``). Noise can be reduced before enhancement with a
+Gaussian, median or bilateral filter (``denoise``).
 """
 import math
 import numbers
@@ -259,4 +260,88 @@ def enhance_color(img: np.ndarray, method: str = "he", **params: Any) -> np.ndar
     result = cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
     if img.shape[2] == 4:
         result = np.dstack([result, img[:, :, 3]])
+    return result
+
+
+# Default parameters of each pre-filter; they also define which keyword
+# parameters ``denoise`` accepts for that filter.
+_DENOISE_DEFAULTS: Dict[str, Dict[str, Any]] = {
+    "gaussian": {"ksize": 5, "sigma": 0.0},
+    "median": {"ksize": 5},
+    "bilateral": {"d": 9, "sigma_color": 75.0, "sigma_space": 75.0},
+}
+
+
+def _check_denoise_params(method: str, p: Dict[str, Any]) -> None:
+    """Validate filter parameters before they reach OpenCV.
+
+    OpenCV does not reject all bad values: ``bilateralFilter`` with a NaN
+    sigma silently returns an all-black image, ``GaussianBlur`` accepts a NaN
+    sigma, and even kernel sizes only fail deep inside OpenCV.
+    """
+    if "ksize" in p:
+        minimum = 3 if method == "median" else 1
+        ksize = p["ksize"]
+        if not (_is_positive_integer(ksize) and ksize % 2 == 1 and ksize >= minimum):
+            raise ValueError(f"ksize must be an odd integer >= {minimum}, got {ksize!r}")
+    if "sigma" in p:
+        sigma = p["sigma"]
+        is_zero = isinstance(sigma, numbers.Real) and not isinstance(sigma, bool) and sigma == 0
+        if not (is_zero or _is_finite_positive_number(sigma)):
+            raise ValueError(f"sigma must be a finite number >= 0 (0 = derived from ksize), got {sigma!r}")
+    if "d" in p and not _is_positive_integer(p["d"]):
+        raise ValueError(f"d must be a positive integer, got {p['d']!r}")
+    for name in ("sigma_color", "sigma_space"):
+        if name in p and not _is_finite_positive_number(p[name]):
+            raise ValueError(f"{name} must be a finite number > 0, got {p[name]!r}")
+
+
+def denoise(img: np.ndarray, method: str, **params: Any) -> np.ndarray:
+    """Reduce noise with a Gaussian, median or bilateral filter.
+
+    Methods and parameters (defaults in brackets):
+
+    * ``"gaussian"``: ``ksize`` odd kernel size [5], ``sigma`` [0, i.e.
+      derived from ``ksize`` by OpenCV]. Smooths noise and edges alike.
+    * ``"median"``: ``ksize`` odd kernel size >= 3 [5]. Removes isolated
+      outliers (salt-and-pepper noise) and keeps straight edges.
+    * ``"bilateral"``: ``d`` neighbourhood diameter [9], ``sigma_color`` [75],
+      ``sigma_space`` [75]. Averages only pixels of similar value, so edges
+      are kept while flat regions are smoothed.
+
+    Works on 2-D, ``(H, W, 1)``, BGR and BGRA uint8 images and keeps the
+    shape; for BGRA the alpha channel is copied unchanged.
+
+    Returns:
+        A new uint8 array; the input is not modified.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: invalid image, unknown ``method``, a parameter the filter
+            does not take, or an invalid parameter value.
+    """
+    allowed = {name: tuple(defaults) for name, defaults in _DENOISE_DEFAULTS.items()}
+    _select_method("denoise", method, _DENOISE_DEFAULTS, params, allowed)
+    p = {**_DENOISE_DEFAULTS[method], **params}
+    _check_denoise_params(method, p)
+    _check_uint8_image(img, "denoise")
+
+    if img.ndim == 3 and img.shape[2] in (1, 4):
+        channels = np.ascontiguousarray(img[:, :, 0] if img.shape[2] == 1 else img[:, :, :3])
+    else:
+        channels = img
+
+    if method == "gaussian":
+        k = int(p["ksize"])
+        result = cv2.GaussianBlur(channels, (k, k), float(p["sigma"]))
+    elif method == "median":
+        result = cv2.medianBlur(channels, int(p["ksize"]))
+    else:
+        result = cv2.bilateralFilter(channels, int(p["d"]), float(p["sigma_color"]),
+                                     float(p["sigma_space"]))
+
+    if img.ndim == 3 and img.shape[2] == 1:
+        return result[:, :, None]
+    if img.ndim == 3 and img.shape[2] == 4:
+        return np.dstack([result, img[:, :, 3]])
     return result

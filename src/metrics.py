@@ -1,15 +1,22 @@
 """Quantitative image quality metrics for 8-bit grayscale images.
 
-Week 2 scope: measure the effect of histogram equalization with numbers.
-
 * ``mean_brightness``  - average pixel value (0-255).
 * ``contrast_std``     - standard deviation of pixel values (global contrast).
 * ``histogram_entropy`` - Shannon entropy of the 256-bin histogram, in bits
   (0 for a constant image, at most 8 for a uniform histogram).
-"""
-from typing import Dict
+* ``noise_std``        - high-frequency noise level, optionally in a region
+  (Week 4; meaningful in flat regions such as a night sky).
 
+For color images, pass the luminance (Y) channel.
+"""
+import math
+import numbers
+from typing import Dict, Optional, Tuple
+
+import cv2
 import numpy as np
+
+Region = Tuple[slice, slice]
 
 
 def _validate(img: np.ndarray) -> None:
@@ -55,3 +62,38 @@ def compute_metrics(img: np.ndarray) -> Dict[str, float]:
         "std": contrast_std(img),
         "entropy": histogram_entropy(img),
     }
+
+
+def noise_std(img: np.ndarray, region: Optional[Region] = None, sigma: float = 3.0) -> float:
+    """High-frequency noise: std of the image minus a Gaussian-blurred copy.
+
+    The blur (standard deviation ``sigma`` pixels, computed in float on the
+    whole image) removes slow brightness changes, so in a flat region only
+    the pixel-to-pixel noise is left. Edges and texture also count as
+    "noise" here, so choose a flat ``region``.
+
+    Args:
+        img: 2-D uint8 image.
+        region: optional ``(row_slice, column_slice)`` measured after the
+            blur, e.g. ``(slice(0, h // 5), slice(None))`` for the top fifth.
+        sigma: Gaussian blur standard deviation in pixels, > 0.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: invalid image, ``sigma`` or ``region``.
+    """
+    _validate(img)
+    if not (isinstance(sigma, numbers.Real) and not isinstance(sigma, bool)
+            and math.isfinite(sigma) and sigma > 0):
+        raise ValueError(f"sigma must be a finite number > 0, got {sigma!r}")
+    if region is not None and not (isinstance(region, tuple) and len(region) == 2
+                                   and all(isinstance(s, slice) for s in region)):
+        raise ValueError(f"region must be a (row slice, column slice) tuple, got {region!r}")
+
+    pixels = img.astype(np.float32)
+    residual = pixels - cv2.GaussianBlur(pixels, (0, 0), float(sigma))
+    if region is not None:
+        residual = residual[region]
+        if residual.size == 0:
+            raise ValueError(f"region selects no pixels: {region!r}")
+    return float(residual.std())
