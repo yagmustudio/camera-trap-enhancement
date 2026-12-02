@@ -99,7 +99,16 @@ def test_demo_reports_missing_input(tmp_path, capsys):
     assert "not found" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("args", [["--gamma", "0"], ["--clip-limit", "0"], ["--tile-grid", "0", "8"]])
+@pytest.mark.parametrize("args", [
+    ["--gamma", "0"], ["--clip-limit", "0"], ["--tile-grid", "0", "8"],
+    ["--denoise", "median", "--ksize", "4"],
+    ["--denoise", "gaussian", "--sigma", "-1"],
+    ["--denoise", "bilateral", "--diameter", "0"],
+    ["--denoise", "bilateral", "--sigma-color", "nan"],
+    ["--denoise", "bilateral", "--ksize", "5"],
+    ["--ksize", "5"],
+    ["--color", "--denoise", "median", "--ksize", "1"],
+])
 def test_demo_rejects_invalid_parameters(tmp_path, dark_image, capsys, args):
     image_path = tmp_path / "night.png"
     output_path = tmp_path / "comparison.png"
@@ -108,6 +117,29 @@ def test_demo_rejects_invalid_parameters(tmp_path, dark_image, capsys, args):
     assert demo.main(["--input", str(image_path), "--output", str(output_path), *args]) == 1
     assert capsys.readouterr().err.startswith("Error: ")
     assert not output_path.exists()
+
+
+@pytest.mark.parametrize("args", [
+    ["--color"],
+    ["--color", "--denoise", "bilateral", "--sigma-color", "30"],
+    ["--denoise", "median", "--ksize", "3"],
+    ["--denoise", "gaussian", "--ksize", "7", "--sigma", "1.5"],
+])
+def test_demo_writes_figure_for_color_input_and_filters(tmp_path, dark_color_image, capsys, args):
+    image_path = tmp_path / "night_color.png"
+    output_path = tmp_path / "comparison.png"
+    cv2.imwrite(str(image_path), dark_color_image)
+
+    assert demo.main(["--input", str(image_path), "--output", str(output_path), *args]) == 0
+    figure = cv2.imread(str(output_path))
+    assert figure is not None and figure.size > 0
+    out = capsys.readouterr().out
+    assert "Global HE:" in out and "entropy=" in out
+
+
+def test_demo_metrics_use_luminance_of_color_image(dark_color_image):
+    luminance = cv2.cvtColor(dark_color_image, cv2.COLOR_BGR2YCrCb)[:, :, 0]
+    assert demo.describe(dark_color_image) == demo.describe(np.ascontiguousarray(luminance))
 
 
 # --- Shared input handling of CLAHE and gamma correction ---------------------
