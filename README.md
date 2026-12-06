@@ -86,14 +86,19 @@ on the Y channel):
 ```
 camera-trap-enhancement/
 ├── demo.py                       # original / HE / CLAHE / gamma figure with metrics (headless)
+├── enhance.py                    # batch CLI: enhance every image in a folder
 ├── src/
 │   ├── enhancement.py            # load_grayscale(), load_color(), equalize_histogram(), apply_clahe(),
-│   │                             # gamma_correction(), enhance_color(), denoise()
-│   └── metrics.py                # mean, std, histogram entropy, noise_std()
+│   │                             # gamma_correction(), enhance_color(), denoise(), luminance()
+│   ├── metrics.py                # mean, std, histogram entropy, noise_std()
+│   ├── batch.py                  # shared options and folder listing of the batch tools
+│   └── comparison.py             # per-image / per-method metric table, CSV and Markdown
 ├── scripts/
 │   ├── make_sample.py            # synthetic dark night scene (grayscale or --color)
 │   ├── download_dataset.py       # 15 real night images -> data/night/
-│   └── noise_table.py            # noise of every pre-filter + method combination
+│   ├── noise_table.py            # noise of every pre-filter + method combination
+│   └── compare_methods.py        # method comparison report of a folder
+├── results/week5_comparison.*    # comparison report of the 15 night images (CSV, Markdown)
 ├── data/README.md                # dataset source, license, selection method
 ├── tests/                        # pytest unit tests (offline)
 └── docs/
@@ -179,6 +184,56 @@ In Week 2, global HE alone was run on all 15 downloaded night images (figure:
 [`docs/images/week2_comparison.png`](docs/images/week2_comparison.png)).
 On every image, the mean and standard deviation went up and the entropy went
 slightly down.
+
+### Batch processing a folder
+
+`enhance.py` applies one method to every image in a folder:
+
+```bash
+python enhance.py --input-dir data/night --output-dir results/night_clahe --method clahe
+python enhance.py --input-dir data/sample --output-dir results/sample_gamma --method gamma --gamma 0.4 --color
+```
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `--input-dir` | required | folder with the input images (not searched recursively) |
+| `--output-dir` | required | result folder, created if missing; must differ from `--input-dir` |
+| `--method` | `he` | `he`, `clahe` or `gamma` |
+| `--color`, `--clip-limit`, `--tile-grid`, `--gamma` | as in `demo.py` | see the table above |
+
+- **Output names:** `<name>.<ext>` is written as `<name>_<method>.png`. PNG is
+  lossless, so the stored result is exactly the computed one.
+- **Same name twice:** if two inputs share a name (`a.jpg` and `a.png`), the
+  second one is skipped with a warning instead of overwriting the first.
+- **Unreadable files:** a broken or non-image file gets a `Warning: skipping
+  <file>: ...` on stderr and processing continues. Hidden files such as
+  `.DS_Store` are ignored silently.
+- **Summary:** the run ends with `Processed N image(s), skipped M file(s)`.
+- **Errors (exit code 1, nothing written):**
+  - an invalid parameter, checked once before the first file, for all three
+    methods,
+  - a missing input folder,
+  - an output folder equal to the input folder,
+  - a folder with no readable image.
+
+### Comparing the methods
+
+`scripts/compare_methods.py` measures every image in a folder as original and
+after global HE, CLAHE and gamma (the same options as above):
+
+```bash
+python scripts/compare_methods.py --input-dir data/night
+# -> results/week5_comparison.csv and results/week5_comparison.md
+python scripts/compare_methods.py --input-dir data/sample --color \
+    --csv results/sample.csv --markdown results/sample.md
+```
+
+The per-image table has exactly one row per image and method, sorted by file
+name, with methods in the order original, he, clahe, gamma. Averages per
+method over all images are kept apart from it: a separate table in Markdown,
+and rows with `row_type` `average` (image `all`) after the `image` rows in the
+CSV. Metrics are computed on the luminance (Y) channel and rounded to 3
+decimals. Unreadable files are skipped with a warning, as in `enhance.py`.
 
 ## Discussion: global HE vs. CLAHE
 
@@ -346,13 +401,39 @@ method matters far more than pre-filtering: CLAHE without a filter is less
 noisy than any filter + global HE. A filter is worth it before CLAHE or
 gamma when a smoother look is preferred over fine ground texture.
 
+## Results: method comparison on 15 night images (Week 5)
+
+Averages from [`results/week5_comparison.md`](results/week5_comparison.md)
+(`python scripts/compare_methods.py --input-dir data/night`, default
+parameters: CLAHE clip limit 2.0 and 8×8 tiles, gamma 0.5):
+
+| Method | Mean | Std | Entropy (bits) |
+|--------|-----:|----:|---------------:|
+| Original | 32.878 | 27.395 | 5.763 |
+| Global HE | 125.539 | 73.790 | 5.654 |
+| CLAHE | 55.164 | 36.014 | 6.502 |
+| Gamma 0.5 | 82.752 | 33.881 | 5.728 |
+
+The single-image findings of Weeks 2–4 hold for every one of the 15 images:
+
+- All three methods raise the mean and the standard deviation.
+- Global HE gives the highest mean and std on every image. Its mean ranges
+  from 76.4 to 134.6.
+- CLAHE gives the highest entropy on every image.
+- Global HE and gamma never raise entropy.
+
+These are global numbers: they do not include noise (see the Week 4 noise
+table), and the camera's info bar is still part of every image.
+
 ## Tests
 
 ```bash
 pytest
 ```
 
-The tests need neither internet access nor the downloaded images.
+The tests need neither internet access nor the downloaded images. The batch
+tools are tested on temporary folders with generated images and fake `.jpg`
+files.
 
 ## Roadmap
 

@@ -118,18 +118,30 @@ writes a figure for color input and exits with 1 on invalid filter options.
 
 ---
 
-## Week 5 — Batch processing CLI and method comparison
+## Week 5 — Batch processing CLI and method comparison ✅
 
 **Goal:** process a whole folder and compare all methods objectively.
 
 **Deliverables**
 - `enhance.py` CLI: `--input-dir`, `--output-dir`, `--method {he,clahe,gamma}`
-  plus method parameters; skips unreadable files with a warning.
-- Comparison report: CSV/Markdown table of metrics (mean, std, entropy) per
-  image and per method, plus averages.
+  plus `--color`, `--clip-limit`, `--tile-grid`, `--gamma` (same as
+  `demo.py`). Writes `<name>_<method>.png`. Unreadable files and name
+  collisions are skipped with a warning and counted. Invalid parameters,
+  folders, or a folder without readable images give `Error` and exit code 1.
+- `src/comparison.py` and `scripts/compare_methods.py`: mean, std and entropy
+  (on luminance) for original / HE / CLAHE / gamma, one row per image and
+  method, averages per method kept separate. Written as CSV and Markdown.
+  The report on the 15 night images is committed as
+  `results/week5_comparison.{csv,md}`.
+- Shared pieces: `check_enhancement_params()` validates parameters without an
+  image. `luminance()` moved from `demo.py` to `src/enhancement.py`.
+  `src/batch.py` holds the common options.
 
-**Tests:** CLI on a temporary folder writes one output per valid input and
-reports invalid files; comparison table has one row per image/method.
+**Tests:** CLI on a temporary folder writes exactly one output per valid
+input, warns about and skips broken files and duplicate names, and exits with
+1 (no output) on invalid parameters, missing or identical folders. The
+comparison has exactly images × methods rows, correct per-method averages,
+and separate average rows in CSV and Markdown.
 
 **Commits:** CLI → metrics table → tests → README usage. **Tag:** `week-5`.
 
