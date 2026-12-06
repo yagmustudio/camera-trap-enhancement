@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from src.enhancement import (apply_clahe, enhance_color, equalize_histogram, gamma_correction,
-                             load_color)
+                             load_color, luminance)
 
 # method name -> (parameters for enhance_color, matching grayscale function)
 METHODS = {
@@ -172,3 +172,25 @@ def test_load_color_undecodable_file_raises(tmp_path):
     fake.write_text("this is not a JPEG")
     with pytest.raises(ValueError, match="Could not decode"):
         load_color(fake)
+
+
+def test_luminance_of_color_image_is_the_y_channel(dark_color_image):
+    y = luminance(dark_color_image)
+    assert y.shape == dark_color_image.shape[:2] and y.dtype == np.uint8
+    np.testing.assert_array_equal(y, cv2.cvtColor(dark_color_image, cv2.COLOR_BGR2YCrCb)[:, :, 0])
+
+
+def test_luminance_of_grayscale_and_bgra_input(dark_image, dark_color_image):
+    assert luminance(dark_image) is dark_image
+    np.testing.assert_array_equal(luminance(dark_image[:, :, None].copy()), dark_image)
+    bgra = np.dstack([dark_color_image, np.zeros(dark_image.shape, np.uint8)])
+    np.testing.assert_array_equal(luminance(bgra), luminance(dark_color_image))
+
+
+def test_luminance_rejects_invalid_images():
+    with pytest.raises(TypeError):
+        luminance([[1, 2]])
+    with pytest.raises(ValueError, match="channels"):
+        luminance(np.zeros((4, 4, 2), dtype=np.uint8))
+    with pytest.raises(ValueError, match="uint8"):
+        luminance(np.zeros((4, 4), dtype=np.float64))
