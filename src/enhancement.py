@@ -296,6 +296,26 @@ def enhance_color(img: np.ndarray, method: str = "he", **params: Any) -> np.ndar
     return result
 
 
+def luminance(img: np.ndarray) -> np.ndarray:
+    """The channel that ``enhance_color`` enhances, as a 2-D uint8 array.
+
+    2-D input is returned as it is (not copied), ``(H, W, 1)`` input is
+    squeezed, and BGR/BGRA input gives its Y channel (YCrCb). Use it to
+    compute ``src.metrics`` values of color images.
+
+    Raises:
+        TypeError: ``img`` is not a NumPy array.
+        ValueError: empty image, unsupported dtype or channel layout.
+    """
+    _check_uint8_image(img, "compute the luminance of")
+    if img.ndim == 2:
+        return img
+    if img.shape[2] == 1:
+        return np.ascontiguousarray(img[:, :, 0])
+    ycrcb = cv2.cvtColor(np.ascontiguousarray(img[:, :, :3]), cv2.COLOR_BGR2YCrCb)
+    return np.ascontiguousarray(ycrcb[:, :, 0])
+
+
 # Default parameters of each pre-filter; they also define which keyword
 # parameters ``denoise`` accepts for that filter.
 _DENOISE_DEFAULTS: Dict[str, Dict[str, Any]] = {

@@ -34,7 +34,7 @@ import matplotlib.pyplot as plt  # noqa: E402  (backend must be set first)
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
-from src.enhancement import denoise, enhance_color, load_color, load_grayscale  # noqa: E402
+from src.enhancement import denoise, enhance_color, load_color, load_grayscale, luminance  # noqa: E402
 from src.metrics import compute_metrics  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent
@@ -56,13 +56,6 @@ FILTER_OPTIONS = {"ksize": "ksize", "sigma": "sigma", "diameter": "d",
 
 # (title, image, color) for one column of the comparison figure.
 Panel = Tuple[str, np.ndarray, str]
-
-
-def luminance(img: np.ndarray) -> np.ndarray:
-    """The image itself if grayscale, else its Y channel (the one that is enhanced)."""
-    if img.ndim == 2:
-        return img
-    return np.ascontiguousarray(cv2.cvtColor(img, cv2.COLOR_BGR2YCrCb)[:, :, 0])
 
 
 def describe(img: np.ndarray) -> str:

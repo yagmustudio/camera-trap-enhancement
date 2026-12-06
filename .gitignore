@@ -9,9 +9,13 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Generated outputs (reproducible via scripts/make_sample.py and demo.py)
+# Generated outputs (reproducible via scripts/make_sample.py, demo.py,
+# enhance.py and scripts/compare_methods.py); the Week 5 report on the real
+# night images is committed.
 data/sample/
-results/
+results/*
+!results/week5_comparison.csv
+!results/week5_comparison.md
 
 # Downloaded dataset images (fetch with scripts/download_dataset.py)
 data/night/
