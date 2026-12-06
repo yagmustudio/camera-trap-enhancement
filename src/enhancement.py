@@ -148,6 +148,25 @@ def equalize_histogram(img: np.ndarray) -> np.ndarray:
     return cv2.equalizeHist(gray)
 
 
+def _check_clip_limit(clip_limit: object) -> None:
+    # OpenCV treats clipLimit <= 0 as "no clipping" (plain AHE), which is a
+    # different method, so it is rejected instead of being passed through.
+    if not _is_finite_positive_number(clip_limit):
+        raise ValueError(f"clip_limit must be a finite number > 0, got {clip_limit!r}")
+
+
+def _check_tile_grid(tile_grid: object) -> None:
+    # A zero-sized tile grid crashes the process inside OpenCV (division by zero).
+    if not (isinstance(tile_grid, tuple) and len(tile_grid) == 2
+            and all(_is_positive_integer(n) for n in tile_grid)):
+        raise ValueError(f"tile_grid must be a tuple of two positive integers, got {tile_grid!r}")
+
+
+def _check_gamma(gamma: object) -> None:
+    if not _is_finite_positive_number(gamma):
+        raise ValueError(f"gamma must be a finite number > 0, got {gamma!r}")
+
+
 def apply_clahe(img: np.ndarray, clip_limit: float = 2.0,
                 tile_grid: Tuple[int, int] = (8, 8)) -> np.ndarray:
     """Apply CLAHE (contrast limited adaptive histogram equalization).
@@ -167,14 +186,8 @@ def apply_clahe(img: np.ndarray, clip_limit: float = 2.0,
         ValueError: invalid image, ``clip_limit`` is not a finite number > 0,
             or ``tile_grid`` is not a tuple of two positive integers.
     """
-    # OpenCV treats clipLimit <= 0 as "no clipping" (plain AHE), which is a
-    # different method, so it is rejected instead of being passed through.
-    if not _is_finite_positive_number(clip_limit):
-        raise ValueError(f"clip_limit must be a finite number > 0, got {clip_limit!r}")
-    # A zero-sized tile grid crashes the process inside OpenCV (division by zero).
-    if not (isinstance(tile_grid, tuple) and len(tile_grid) == 2
-            and all(_is_positive_integer(n) for n in tile_grid)):
-        raise ValueError(f"tile_grid must be a tuple of two positive integers, got {tile_grid!r}")
+    _check_clip_limit(clip_limit)
+    _check_tile_grid(tile_grid)
     gray = _as_grayscale_uint8(img, "apply CLAHE to")
 
     clahe = cv2.createCLAHE(clipLimit=float(clip_limit),
@@ -197,8 +210,7 @@ def gamma_correction(img: np.ndarray, gamma: float) -> np.ndarray:
         TypeError: ``img`` is not a NumPy array.
         ValueError: invalid image, or ``gamma`` is not a finite number > 0.
     """
-    if not _is_finite_positive_number(gamma):
-        raise ValueError(f"gamma must be a finite number > 0, got {gamma!r}")
+    _check_gamma(gamma)
     gray = _as_grayscale_uint8(img, "gamma-correct")
 
     levels = np.arange(256, dtype=np.float64) / 255.0
@@ -218,6 +230,28 @@ _ENHANCER_PARAMS: Dict[str, Tuple[str, ...]] = {
     "clahe": ("clip_limit", "tile_grid"),
     "gamma": ("gamma",),
 }
+_PARAM_CHECKS: Dict[str, Callable[[object], None]] = {
+    "clip_limit": _check_clip_limit,
+    "tile_grid": _check_tile_grid,
+    "gamma": _check_gamma,
+}
+
+
+def check_enhancement_params(method: str, **params: Any) -> None:
+    """Validate an ``enhance_color`` method and its parameters without an image.
+
+    Lets batch tools reject a bad parameter once, before the first file,
+    instead of failing on every image.
+
+    Raises:
+        ValueError: unknown ``method``, a parameter the method does not take,
+            a missing ``gamma``, or an invalid parameter value.
+    """
+    _select_method("enhancement", method, _ENHANCERS, params, _ENHANCER_PARAMS)
+    if method == "gamma" and "gamma" not in params:
+        raise ValueError("enhancement method 'gamma' requires the parameter gamma")
+    for name, value in params.items():
+        _PARAM_CHECKS[name](value)
 
 
 def enhance_color(img: np.ndarray, method: str = "he", **params: Any) -> np.ndarray:
@@ -247,9 +281,8 @@ def enhance_color(img: np.ndarray, method: str = "he", **params: Any) -> np.ndar
         ValueError: invalid image, unknown ``method``, a parameter the method
             does not take, a missing ``gamma``, or an invalid parameter value.
     """
-    enhance = _select_method("enhancement", method, _ENHANCERS, params, _ENHANCER_PARAMS)
-    if method == "gamma" and "gamma" not in params:
-        raise ValueError("enhancement method 'gamma' requires the parameter gamma")
+    check_enhancement_params(method, **params)
+    enhance = _ENHANCERS[method]
     _check_uint8_image(img, "enhance")
 
     if img.ndim == 2 or img.shape[2] == 1:
