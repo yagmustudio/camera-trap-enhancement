@@ -116,6 +116,24 @@ For color images, all metrics are computed on the Y channel.
 | `python scripts/compare_methods.py --input-dir …` | CSV and Markdown table: one row per image and method, averages per method |
 | `python scripts/noise_table.py` | noise of every pre-filter + method combination |
 
+### 3.5 User interface
+
+`streamlit run app.py` opens a browser app that runs the same pipeline
+interactively:
+
+- **Image:** upload a JPG/PNG or pick a sample image.
+- **Controls:** choose the method and its parameters, and an optional noise
+  filter.
+- **Result:** the original and enhanced image side by side, brightness /
+  contrast / entropy with their changes, the luminance histograms, and a PNG
+  download.
+
+The app has no image processing of its own. `src/ui_helpers.py` decodes the
+upload and calls `denoise`, `enhance_color`, `luminance` and
+`compute_metrics`, so its numbers are the same as in section 4. For the coyote
+photo with CLAHE, the app shows brightness 40.5 (+14.5), contrast 42.6 and
+entropy 6.10.
+
 ## 4. Results
 
 ### 4.1 Method comparison on the 15 night images
@@ -248,15 +266,16 @@ come from converting back to 8-bit BGR:
 
 ## 6. Engineering and testing
 
-- **Tests:** 245 `pytest` tests in 7 test files cover:
+- **Tests:** 299 `pytest` tests in 9 test files cover:
   - every enhancement method, color handling and filter, plus the metrics;
   - the demo, the batch CLI and the comparison report;
+  - the Streamlit app and its helper module;
   - invalid inputs and parameters, unreadable files, and the color tests on a
     synthetic image whose B, G and R values differ.
 - **Offline:** the tests need neither internet access nor the downloaded
   images; they pass on a fresh clone after `pip install -r requirements.txt`.
-- **Dependencies:** OpenCV, NumPy, Matplotlib and pytest, all with pinned
-  versions.
+- **Dependencies:** OpenCV, NumPy, Matplotlib, pytest and Streamlit (user
+  interface), all with pinned versions.
 - **Git history:** progress is visible as small commits per week, each week
   ending with a `week-N` tag.
 
@@ -305,7 +324,8 @@ git clone https://github.com/yagmustudio/camera-trap-enhancement.git
 cd camera-trap-enhancement
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pytest                                              # 245 tests, offline
+pytest                                              # 299 tests, offline
+streamlit run app.py                                # user interface (section 3.5)
 
 python scripts/download_dataset.py                  # 15 night images -> data/night/
 python scripts/compare_methods.py --input-dir data/night   # section 4.1

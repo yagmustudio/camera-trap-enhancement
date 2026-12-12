@@ -11,10 +11,16 @@ names.
 [`presentation.pdf`](presentation.pdf) is exported from the PowerPoint deck
 with LibreOffice. The editable `.pptx` is kept outside the repository.
 
-**Image sources:** outputs of `enhance.py --method he|clahe` on the coyote
-photo `5995af6f-…`, plus the original photo.
+**Image sources:**
 
-**Attribution.** Slides 1 and 3 show the coyote photo and carry this credit
+- outputs of `enhance.py --method he|clahe` on the coyote photo `5995af6f-…`,
+  plus the original photo;
+- on slide 5, a real screenshot of the Streamlit app (`streamlit run app.py`)
+  showing the coyote photo with CLAHE. It was taken automatically in headless
+  Chrome; the full-page version is
+  [`images/ui_app.png`](images/ui_app.png).
+
+**Attribution.** Slides 1, 3 and 5 show the coyote photo and carry this credit
 line: Caltech Camera Traps, rights holder Erin Boydston, via LILA BC, license
 CDLA-Permissive-1.0. The line also says the enhanced versions are modified
 (see [`data/README.md`](../data/README.md)).
@@ -25,7 +31,7 @@ CDLA-Permissive-1.0. The line also says the enhanced versions are modified
 | 2 | How it works | flow: dark photo → remove grain (optional) → brighten with one of 3 methods → measure; color photos: only the brightness changes; one plain sentence per method: global HE stretches the brightness of the whole photo from black to white, CLAHE does the same in small patches with a limit, gamma lifts the dark tones |
 | 3 | Before / after | coyote photo: original (brightness 25.9 / 255), global HE (134.6), CLAHE (40.5); HE shows the animal at once but is too bright and grainy, CLAHE is clearer and still looks like night |
 | 4 | Results | averages of the 15 night photos from [`results/week5_comparison.md`](../results/week5_comparison.md): brightness and contrast for original, global HE, CLAHE and gamma; every method made all 15 photos brighter with more contrast; in the coyote photo's dark sky, HE makes the grain 26× stronger and CLAHE only 3× |
-| 5 | Takeaways | HE: shows the animal but too bright and grainy; CLAHE: the best balance; gamma: simple, brighter, but flat; limits and next steps: no real color photos, the camera's info strip skews the numbers (crop it next), tune settings per photo; repository link; thank-you line |
+| 5 | Live demo and takeaways | screenshot of the Streamlit app (sidebar controls, original and CLAHE image side by side, brightness / contrast / entropy); how to use it: pick a photo, choose a method, remove grain (optional), compare and download; takeaways: CLAHE best balance, HE brightest but grainy, gamma simple but flat; thank-you line; repository link |
 
 **Plain words used on the slides, and the measurements behind them:**
 
@@ -53,6 +59,11 @@ to 5:
   example is in §4.4 and the full noise table with filters in §4.3.
 - **Limitations and takeaways → slide 5.** The entropy finding and the info
   bar numbers (std 39.7 vs. 22.4) are in §7.
+
+**Changes for the live demo.** Slide 5 now introduces the Streamlit app.
+The "Limits and next steps" card was removed from it and is **report only**:
+no real color photos and the info strip are in [`report.md`](report.md) §7,
+per-photo tuning in §8.
 
 Numbers on the slides are rounded from [`report.md`](report.md), which has the
 full tables.

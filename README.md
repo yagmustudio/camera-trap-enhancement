@@ -108,6 +108,8 @@ on the Y channel):
 
 ```
 camera-trap-enhancement/
+├── app.py                        # Streamlit user interface: streamlit run app.py
+├── .streamlit/config.toml        # app theme (light, neutral)
 ├── demo.py                       # original / HE / CLAHE / gamma figure with metrics (headless)
 ├── enhance.py                    # batch CLI: enhance every image in a folder
 ├── src/
@@ -115,7 +117,8 @@ camera-trap-enhancement/
 │   │                             # gamma_correction(), enhance_color(), denoise(), luminance()
 │   ├── metrics.py                # mean, std, histogram entropy, noise_std()
 │   ├── batch.py                  # shared options and folder listing of the batch tools
-│   └── comparison.py             # per-image / per-method metric table, CSV and Markdown
+│   ├── comparison.py             # per-image / per-method metric table, CSV and Markdown
+│   └── ui_helpers.py             # app helpers: decode uploads, denoise → enhance, metrics, PNG
 ├── scripts/
 │   ├── make_sample.py            # synthetic dark night scene (grayscale or --color)
 │   ├── download_dataset.py       # 15 real night images -> data/night/
@@ -145,6 +148,43 @@ pip install -r requirements.txt
 ```
 
 ## Usage
+
+### User interface
+
+```bash
+streamlit run app.py               # opens http://localhost:8501
+```
+
+![Streamlit app: controls in the sidebar; original and CLAHE-enhanced coyote photo side by side, metrics, histograms and download button](docs/images/ui_app.png)
+
+*Coyote photo: Caltech Camera Traps image `5995af6f-…` (rights holder:
+Erin Boydston; [LILA BC](https://lila.science/datasets/caltech-camera-traps/),
+[CDLA-Permissive-1.0](https://cdla.io/permissive-1-0/)); the enhanced image is
+modified.*
+
+1. **Image:** upload a JPG, JPEG or PNG, or pick a sample image from
+   `data/sample/` (created by `scripts/make_sample.py`) or `data/night/`
+   (created by `scripts/download_dataset.py`). The app shows the file's width,
+   height and number of channels.
+2. **Enhancement:** Global HE, CLAHE (clip limit 0.1–10, 1–32 patches across
+   and down) or Gamma (0.1–3.0). Defaults are the same as in `demo.py`: clip
+   limit 2.0, 8 × 8 patches, gamma 0.5.
+3. **Noise filter:** None, Gaussian, Median or Bilateral. It is applied before
+   the enhancement and uses the defaults of `denoise()`.
+4. **Result:**
+   - original and enhanced image side by side;
+   - brightness, contrast and entropy of the luminance channel for both
+     images, with the change;
+   - luminance histograms of both images;
+   - a **Download enhanced image (PNG)** button (`<name>_<method>.png`,
+     lossless).
+
+The result updates on every change. An unreadable file (empty, not an image,
+or a corrupted PNG) shows an error message instead of a result. The app only
+calls the existing functions (`enhance_color`, `denoise`, `luminance`,
+`compute_metrics`) through `src/ui_helpers.py`.
+
+### Command line
 
 ```bash
 # Synthetic sample (offline)
@@ -459,7 +499,8 @@ pytest
 
 The tests need neither internet access nor the downloaded images. The batch
 tools are tested on temporary folders with generated images and fake `.jpg`
-files.
+files. The Streamlit app is tested with `streamlit.testing.v1.AppTest`, using
+generated sample images, since AppTest cannot simulate a file upload.
 
 ## Roadmap
 

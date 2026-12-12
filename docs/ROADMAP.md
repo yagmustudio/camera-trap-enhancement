@@ -160,6 +160,9 @@ and separate average rows in CSV and Markdown.
   a simple flow diagram and before/after images, published as
   [`docs/presentation.pdf`](presentation.pdf). Its content is listed in
   [`docs/slides.md`](slides.md).
+- User interface: `app.py` (Streamlit, `streamlit run app.py`). Upload or
+  pick an image, choose the method, parameters and noise filter, compare
+  before/after with metrics and histograms, and download the result.
 - README cleaned up: final results summary with a link to the report,
   updated project structure, completed roadmap.
 

@@ -67,6 +67,8 @@ These figures show image `5995af6f-…` (rights holder: Erin Boydston):
   and gamma correction.
 - `docs/images/week4_denoise.png`: the original next to a bilateral filter
   followed by global HE, CLAHE and gamma correction.
+- `docs/images/ui_app.png`: a screenshot of the Streamlit app (`app.py`) with
+  the original and the CLAHE-enhanced version side by side.
 
 The enhanced panels are modified versions of the original. They are published
 under CDLA-Permissive-1.0, with the attribution above.
