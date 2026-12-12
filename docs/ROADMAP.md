@@ -147,17 +147,22 @@ and separate average rows in CSV and Markdown.
 
 ---
 
-## Week 6 — Final report and presentation
+## Week 6 — Final report and presentation ✅
 
 **Goal:** wrap up and present the results.
 
 **Deliverables**
-- Final report (`docs/report.md` or PDF): problem, methods, dataset,
-  quantitative results, visual examples, limitations, future work.
-- Presentation slides with before/after examples.
-- Cleaned-up README with final results.
+- Final report [`docs/report.md`](report.md): problem, dataset with
+  attribution and selection, methods and pipeline, results (comparison on 15
+  night images, coyote example, noise table, color scene), discussion,
+  limitations and future work, reproduction commands.
+- Presentation: a 10-slide 16:9 PowerPoint deck for the smart board, with the
+  pipeline diagram and before/after images. The deck is kept outside the
+  repository; its content is listed in [`docs/slides.md`](slides.md).
+- README cleaned up: final results summary with a link to the report,
+  updated project structure, completed roadmap.
 
-**Tests:** full test suite passes on a fresh clone with
+**Tests:** the full test suite passes on a fresh clone with
 `pip install -r requirements.txt`.
 
 **Commits:** report → slides → README polish. **Tag:** `week-6`

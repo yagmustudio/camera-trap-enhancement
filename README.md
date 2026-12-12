@@ -13,6 +13,28 @@ Erin Boydston; [LILA BC](https://lila.science/datasets/caltech-camera-traps/),
 [CDLA-Permissive-1.0](https://cdla.io/permissive-1-0/)). The three right
 columns are modified versions of the original (global HE, CLAHE, gamma).*
 
+## Final results
+
+The full write-up is the **[final report](docs/report.md)**: problem, dataset,
+methods, results, limitations and future work. In short, on 15 dark Caltech
+Camera Traps night photos with the default parameters
+([details](#results-method-comparison-on-15-night-images-week-5)):
+
+- **CLAHE gives the best balance.**
+  - The mean brightness goes from 32.9 to 55.2, and entropy is the highest on
+    every image.
+  - Sky noise grows only about 3×, against about 26× with global HE.
+- **Global HE makes the animal visible at once.** But the scene becomes
+  daytime-bright (mean 125.5) and grainy.
+- **Gamma 0.5 is simple and smooth.** It brightens (mean 82.8) but adds little
+  contrast.
+- **Pre-filtering helps less than choosing the method.** Even after a
+  bilateral filter, global HE stays far noisier than CLAHE without any filter.
+- **Limitations:**
+  - The real infrared photos contain no color, so the color path is shown on a
+    synthetic scene.
+  - The camera's info bar inflates the global metrics.
+
 ## Problem
 
 Camera traps photograph animals at night with weak infrared flash. Most pixels
@@ -102,8 +124,10 @@ camera-trap-enhancement/
 ├── data/README.md                # dataset source, license, selection method
 ├── tests/                        # pytest unit tests (offline)
 └── docs/
+    ├── report.md                 # final report
+    ├── slides.md                 # outline of the final presentation (the .pptx is not in the repo)
     ├── ROADMAP.md                # weekly plan
-    └── images/                   # figures used in this README
+    └── images/                   # figures used in this README and the report
 ```
 
 ## Setup
@@ -437,5 +461,14 @@ files.
 
 ## Roadmap
 
-The project is developed in weekly stages; see [docs/ROADMAP.md](docs/ROADMAP.md).
-Each completed week is marked with a Git tag (`week-1`, `week-2`, ...).
+The project was developed in six weekly stages, all complete; see
+[docs/ROADMAP.md](docs/ROADMAP.md). Each stage ends with a Git tag:
+
+| Week | Stage | Tag |
+|------|-------|-----|
+| 1 | Setup and global histogram equalization demo ✅ | `week-1` |
+| 2 | Real dataset and quantitative metrics ✅ | `week-2` |
+| 3 | CLAHE and gamma correction ✅ | `week-3` |
+| 4 | Color images and noise handling ✅ | `week-4` |
+| 5 | Batch processing CLI and method comparison ✅ | `week-5` |
+| 6 | Final report and presentation ✅ | `week-6` |
