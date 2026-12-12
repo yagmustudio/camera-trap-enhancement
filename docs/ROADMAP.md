@@ -156,9 +156,10 @@ and separate average rows in CSV and Markdown.
   attribution and selection, methods and pipeline, results (comparison on 15
   night images, coyote example, noise table, color scene), discussion,
   limitations and future work, reproduction commands.
-- Presentation: a 10-slide 16:9 PowerPoint deck for the smart board, with the
-  pipeline diagram and before/after images. The deck is kept outside the
-  repository; its content is listed in [`docs/slides.md`](slides.md).
+- Presentation: 5 slides (the course maximum), 16:9, in plain language, with
+  a simple flow diagram and before/after images, published as
+  [`docs/presentation.pdf`](presentation.pdf). Its content is listed in
+  [`docs/slides.md`](slides.md).
 - README cleaned up: final results summary with a link to the report,
   updated project structure, completed roadmap.
 

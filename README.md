@@ -16,7 +16,8 @@ columns are modified versions of the original (global HE, CLAHE, gamma).*
 ## Final results
 
 The full write-up is the **[final report](docs/report.md)**: problem, dataset,
-methods, results, limitations and future work. In short, on 15 dark Caltech
+methods, results, limitations and future work. The **[presentation](docs/presentation.pdf)**
+(5 slides, PDF) sums it up. In short, on 15 dark Caltech
 Camera Traps night photos with the default parameters
 ([details](#results-method-comparison-on-15-night-images-week-5)):
 
@@ -125,7 +126,8 @@ camera-trap-enhancement/
 ├── tests/                        # pytest unit tests (offline)
 └── docs/
     ├── report.md                 # final report
-    ├── slides.md                 # outline of the final presentation (the .pptx is not in the repo)
+    ├── presentation.pdf          # final presentation, 5 slides
+    ├── slides.md                 # slide-by-slide outline of the presentation
     ├── ROADMAP.md                # weekly plan
     └── images/                   # figures used in this README and the report
 ```
