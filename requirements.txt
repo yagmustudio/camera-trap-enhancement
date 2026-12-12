@@ -4,3 +4,5 @@ matplotlib==3.9.2
 # matplotlib 3.9 triggers deprecation warnings with pyparsing >= 3.3
 pyparsing==3.2.5
 pytest==8.3.3
+# user interface (app.py); 1.50.0 is the last release that supports Python 3.9
+streamlit==1.50.0
