@@ -86,7 +86,10 @@ def gaussian_noise(shape, std, seed=0, mean=100.0):
 
 
 def test_noise_std_of_constant_image_is_zero():
-    assert noise_std(np.full((40, 50), 77, dtype=np.uint8)) == pytest.approx(0.0, abs=1e-6)
+    # The blur runs in float32, whose rounding at 77 is about 77 * 2**-24 ~ 5e-6;
+    # how much of it remains depends on the OpenCV build (seen: 1.5e-6 with
+    # opencv-python-headless on arm64).
+    assert noise_std(np.full((40, 50), 77, dtype=np.uint8)) == pytest.approx(0.0, abs=1e-4)
 
 
 @pytest.mark.parametrize("std", [2.0, 10.0])

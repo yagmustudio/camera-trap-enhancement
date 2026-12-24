@@ -38,7 +38,7 @@ and to compare the methods with numbers instead of only by eye.
 3. One random image per camera location, then 60 candidates.
 4. The 15 darkest candidates by mean grayscale brightness.
 
-The images are not stored in the repository;
+Only the coyote photo is stored in the repository (for the online app);
 `python scripts/download_dataset.py` fetches them (about 4.3 MB). Details:
 [`data/README.md`](../data/README.md).
 

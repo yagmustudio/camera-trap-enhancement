@@ -164,8 +164,9 @@ modified.*
 
 1. **Image:** upload a JPG, JPEG or PNG, or pick a sample image from
    `data/sample/` (created by `scripts/make_sample.py`) or `data/night/`
-   (created by `scripts/download_dataset.py`). The app shows the file's width,
-   height and number of channels.
+   (the coyote photo is in the repository; `scripts/download_dataset.py`
+   adds the other 14). The app shows the file's width, height and number of
+   channels.
 2. **Enhancement:** Global HE, CLAHE (clip limit 0.1–10, 1–32 patches across
    and down) or Gamma (0.1–3.0). Defaults are the same as in `demo.py`: clip
    limit 2.0, 8 × 8 patches, gamma 0.5.
@@ -183,6 +184,17 @@ The result updates on every change. An unreadable file (empty, not an image,
 or a corrupted PNG) shows an error message instead of a result. The app only
 calls the existing functions (`enhance_color`, `denoise`, `luminance`,
 `compute_metrics`) through `src/ui_helpers.py`.
+
+**Online.** The app can run on [Streamlit Community Cloud](https://share.streamlit.io)
+straight from this repository:
+
+1. Sign in with GitHub and choose **Create app → Deploy a public app from GitHub**.
+2. Set the repository to `yagmustudio/camera-trap-enhancement`, the branch to
+   `main` and the main file to `app.py`.
+3. Under **Advanced settings**, keep Python 3.12, then click **Deploy**.
+
+OpenCV is installed as `opencv-python-headless`, which needs no extra Linux
+system packages. The coyote photo is the default sample image.
 
 ### Command line
 

@@ -19,8 +19,9 @@ Erin Boydston (1 image, `5995af6f-…`).
 
 ### Download
 
-The images are **not** stored in this repository (`data/night/` is in
-`.gitignore`). Fetch them with:
+Only one image is stored in this repository: the coyote photo
+`5995af6f-…`, unmodified, so the online version of the app has a sample image.
+The other 14 are not stored (`data/night/` is in `.gitignore`). Fetch them with:
 
 ```bash
 python scripts/download_dataset.py

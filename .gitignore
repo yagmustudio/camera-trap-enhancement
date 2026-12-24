@@ -17,5 +17,7 @@ results/*
 !results/week5_comparison.csv
 !results/week5_comparison.md
 
-# Downloaded dataset images (fetch with scripts/download_dataset.py)
-data/night/
+# Downloaded dataset images (fetch with scripts/download_dataset.py); only the
+# coyote photo is committed, so the online app has a sample image.
+data/night/*
+!data/night/5995af6f-23d2-11e8-a6a3-ec086b02610b.jpg
