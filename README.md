@@ -191,7 +191,9 @@ straight from this repository:
 1. Sign in with GitHub and choose **Create app → Deploy a public app from GitHub**.
 2. Set the repository to `yagmustudio/camera-trap-enhancement`, the branch to
    `main` and the main file to `app.py`.
-3. Under **Advanced settings**, keep Python 3.12, then click **Deploy**.
+3. Click **Deploy**. Any Python from 3.9 to 3.14 works: on 3.13 and newer,
+   `requirements.txt` installs newer NumPy and Matplotlib versions, because
+   the older pinned ones have no ready-made packages for those Pythons.
 
 OpenCV is installed as `opencv-python-headless`, which needs no extra Linux
 system packages. The coyote photo is the default sample image.

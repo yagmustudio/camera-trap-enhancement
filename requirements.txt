@@ -1,8 +1,12 @@
 # headless build: same cv2 API, no GUI system libraries (libGL) needed, so it
 # also runs on Linux servers such as Streamlit Community Cloud
 opencv-python-headless==4.10.0.84
-numpy==1.26.4
-matplotlib==3.9.2
+# numpy 1.26 and matplotlib 3.9 have no wheels for Python 3.13+ (Streamlit
+# Community Cloud may use 3.14), so newer versions are pinned there
+numpy==1.26.4; python_version < "3.13"
+numpy==2.3.5; python_version >= "3.13"
+matplotlib==3.9.2; python_version < "3.13"
+matplotlib==3.10.9; python_version >= "3.13"
 # matplotlib 3.9 triggers deprecation warnings with pyparsing >= 3.3
 pyparsing==3.2.5
 pytest==8.3.3
