@@ -6,6 +6,8 @@ Making night-time wildlife photos visible with **histogram equalization**,
 **CLAHE** and **gamma correction**, for grayscale and color images, with
 optional **noise filtering** before enhancement.
 
+**Live app:** <https://camera-trap-enhancement.streamlit.app/>
+
 ![Week 3 result: original, global HE, CLAHE and gamma correction of a real night photo, with histograms and metrics](docs/images/week3_comparison.png)
 
 *Coyote at night, Caltech Camera Traps image `5995af6f-…` (rights holder:
@@ -185,8 +187,11 @@ or a corrupted PNG) shows an error message instead of a result. The app only
 calls the existing functions (`enhance_color`, `denoise`, `luminance`,
 `compute_metrics`) through `src/ui_helpers.py`.
 
-**Online.** The app can run on [Streamlit Community Cloud](https://share.streamlit.io)
-straight from this repository:
+**Online.** The app runs on Streamlit Community Cloud at
+<https://camera-trap-enhancement.streamlit.app/>. It updates automatically
+on every push to `main`. After 12 hours without visitors it goes to sleep; the
+first visitor then clicks **"Yes, get this app back up!"** and waits about a
+minute. To deploy your own copy from this repository:
 
 1. Sign in with GitHub and choose **Create app → Deploy a public app from GitHub**.
 2. Set the repository to `yagmustudio/camera-trap-enhancement`, the branch to

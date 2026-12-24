@@ -119,7 +119,8 @@ For color images, all metrics are computed on the Y channel.
 ### 3.5 User interface
 
 `streamlit run app.py` opens a browser app that runs the same pipeline
-interactively:
+interactively. It is also online at
+<https://camera-trap-enhancement.streamlit.app/> (Streamlit Community Cloud):
 
 - **Image:** upload a JPG/PNG or pick a sample image.
 - **Controls:** choose the method and its parameters, and an optional noise
